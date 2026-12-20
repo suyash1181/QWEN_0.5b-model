@@ -1,0 +1,7 @@
+# Downloaded model files and runtimes
+*.gguf
+*.dll
+*.exe
+*.zip
+*.download
+openvino-cache/
