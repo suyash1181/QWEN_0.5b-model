@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qwen launcher</title>
+  <style>
+    :root{color-scheme:light;--blue:#326fce;--ink:#17223b;--muted:#65718a;--line:#dce4f0}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#eaf1fc,#f8faff 55%,#e6eefb);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}
+    main{width:min(100%,540px);padding:32px;border:1px solid #e1e8f2;border-radius:22px;background:white;box-shadow:0 20px 60px #1937691b}
+    h1{margin:0 0 4px;font-size:26px;letter-spacing:-.4px}.sub{margin:0 0 25px;color:var(--muted)}
+    label.field{display:block;margin:0 0 22px;font-weight:650}.field select{display:block;width:100%;margin-top:8px;padding:13px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit}
+    .device{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 0;border-top:1px solid var(--line)}
+    .device-copy{min-width:0}.device-title{font-weight:700}.device-desc{margin-top:3px;color:var(--muted);font-size:13px}
+    .switch{position:relative;flex:none;width:54px;height:31px}.switch input{position:absolute;width:1px;height:1px;opacity:0}.track{position:absolute;inset:0;border-radius:999px;background:#c8d0dc;cursor:pointer;transition:.2s}.track:before{content:"";position:absolute;width:23px;height:23px;left:4px;top:4px;border-radius:50%;background:white;box-shadow:0 1px 4px #0003;transition:.2s}.switch input:checked+.track{background:var(--blue)}.switch input:checked+.track:before{transform:translateX(23px)}.switch input:focus-visible+.track{outline:3px solid #9ec4ff;outline-offset:2px}.switch input:disabled+.track{opacity:.45;cursor:not-allowed}
+    .note{min-height:46px;margin:14px 0 20px;padding:12px 14px;border-radius:10px;background:#f1f5fb;color:#52627c;font-size:13px}
+    button{width:100%;padding:13px 16px;border:0;border-radius:11px;background:var(--blue);color:white;font:700 16px "Segoe UI",Arial,sans-serif;cursor:pointer}button:hover{background:#245fb7}button:disabled{opacity:.65;cursor:wait}
+    #status{margin:14px 0 0;min-height:24px;text-align:center;color:var(--muted);font-size:14px}
+    footer{margin-top:20px;color:#7a8498;font-size:12px;text-align:center}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Qwen 0.5B</h1>
+    <p class="sub">Choose a model and the device that should run it.</p>
+
+    <label class="field" for="precision">Model precision
+      <select id="precision">
+        <option value="1bit">1-bit IQ1_M · experimental</option>
+        <option value="2bit">2-bit Q2_K</option>
+        <option value="4bit" selected>4-bit Q4_K_M · recommended</option>
+        <option value="8bit">8-bit Q8_0</option>
+        <option value="16bit">16-bit FP16</option>
+        <option value="32bit">32-bit FP32 · convert on this PC</option>
+      </select>
+    </label>
+
+    <div class="device">
+      <div class="device-copy"><div class="device-title">NVIDIA GPU · CUDA</div><div id="gpuInfo" class="device-desc"></div></div>
+      <label class="switch"><input id="gpu" type="checkbox" aria-label="Use NVIDIA GPU with CUDA"><span class="track"></span></label>
+    </div>
+    <div class="device">
+      <div class="device-copy"><div class="device-title">Intel NPU · OpenVINO</div><div id="npuInfo" class="device-desc"></div></div>
+      <label class="switch"><input id="npu" type="checkbox" aria-label="Use Intel NPU with OpenVINO"><span class="track"></span></label>
+    </div>
+
+    <div id="note" class="note"></div>
+    <button id="launch">Start Qwen</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <footer>GPU and NPU modes are exclusive. CPU is used when both switches are off.</footer>
+  </main>
+  <script>
+    const hasNvidia = {{NVIDIA_DETECTED}};
+    const hasIntelNpu = {{INTEL_NPU_DETECTED}};
+    const hasAmdNpu = {{AMD_NPU_DETECTED}};
+    const precision = document.getElementById('precision');
+    const gpu = document.getElementById('gpu');
+    const npu = document.getElementById('npu');
+    const note = document.getElementById('note');
+    const status = document.getElementById('status');
+    const launch = document.getElementById('launch');
+    const npuPrecisions = new Set(['4bit','8bit','16bit']);
+
+    document.getElementById('gpuInfo').textContent = hasNvidia
+      ? 'NVIDIA graphics device detected. First GPU start downloads the CUDA runtime.'
+      : 'No NVIDIA graphics device detected on this PC.';
+    document.getElementById('npuInfo').textContent = hasIntelNpu
+      ? 'Intel NPU detected. Requires its Windows driver; first load may compile for a few minutes.'
+      : hasAmdNpu
+        ? 'AMD NPU detected. This launcher currently supports Intel NPUs only.'
+        : 'No compatible Intel NPU detected on this PC.';
+
+    function update() {
+      gpu.disabled = !hasNvidia;
+      const compatible = hasIntelNpu && npuPrecisions.has(precision.value);
+      npu.disabled = !compatible;
+      if (!compatible) npu.checked = false;
+      if (gpu.checked) npu.checked = false;
+      if (npu.checked) gpu.checked = false;
+
+      if (!hasNvidia && !hasIntelNpu) {
+        note.textContent = 'No supported accelerator was detected. Qwen will use the CPU.';
+      } else if (npu.checked) {
+        note.textContent = 'Intel NPU mode uses a 4,096-token context for compatibility. First startup can take longer while the NPU compiles the model.';
+      } else if (gpu.checked) {
+        note.textContent = 'CUDA mode offloads model layers to the NVIDIA GPU. The first GPU start downloads about 630 MiB of runtime files, plus the selected model if it is missing.';
+      } else if (hasIntelNpu && !npuPrecisions.has(precision.value)) {
+        note.textContent = 'This OpenVINO build supports NPU use with 4-bit, 8-bit, and FP16 models. Choose one of those precisions to enable the NPU switch.';
+      } else {
+        note.textContent = 'The selected model and runtime download automatically on first start. Leave this page open while Qwen loads.';
+      }
+    }
+    gpu.addEventListener('change', update);
+    npu.addEventListener('change', update);
+    precision.addEventListener('change', update);
+    update();
+
+    launch.addEventListener('click', async () => {
+      launch.disabled = true;
+      status.textContent = 'Starting. Keep this page open; the chat will open in a new tab when ready.';
+      try {
+        const response = await fetch('/launch', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({precision:precision.value,gpu:gpu.checked,npu:npu.checked})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not start Qwen.');
+        status.textContent = 'Starting Qwen. This page can stay open; the chat opens separately.';
+      } catch (error) {
+        status.textContent = error.message;
+        launch.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+
