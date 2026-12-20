@@ -23,7 +23,8 @@ This NPU option is for Intel NPUs. AMD Ryzen AI NPUs need a separate ONNX Runtim
 
 Model files and the selected runtime download on first start and are checked by size and SHA-256. A first CUDA start downloads the CUDA build and its runtime libraries (about 630 MiB total), plus the selected model if it is missing. CPU and Intel NPU runtime downloads are smaller. Keep the launcher window open while files download and the model loads.
 
-Generation has no fixed output-token count (`-n -1`), but context is finite: 32,768 tokens on CPU/CUDA and 4,096 on NPU. Context shifting makes longer chats possible by dropping older context when that window fills.
+Each reply is capped at 512 generated tokens so a repetitive or runaway answer cannot keep the chat busy indefinitely. The launcher also uses repetition controls and lower sampling randomness to reduce loops. This is an upper limit; ordinary replies should end earlier when the model emits its end-of-turn token. Context is 32,768 tokens on CPU/CUDA and 4,096 on NPU.
 
 See the [llama.cpp OpenVINO backend documentation](https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md) for its device and model-format support. The repo ZIP contains launcher files; it does not contain the multi-hundred-megabyte model weights.
+
 
