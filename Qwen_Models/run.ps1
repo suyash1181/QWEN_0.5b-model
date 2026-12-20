@@ -193,7 +193,7 @@ if ($existing) {
 
 $contextSize = if ($Npu) { 4096 } else { 32768 }
 $offloadArgs = if ($Gpu) { '-ngl 99' } elseif ($Npu) { '' } else { '-ngl 0' }
-$arguments = "-m `"$model`" --host 127.0.0.1 --port $port --offline $offloadArgs -np 1 -c $contextSize -n -1 --context-shift --temp 0.55 --repeat-penalty 1.08"
+$arguments = "-m `"$model`" --host 127.0.0.1 --port $port --offline $offloadArgs -np 1 -c $contextSize -n 512 --context-shift --temp 0.35 --top-p 0.9 --top-k 40 --min-p 0.05 --repeat-penalty 1.12 --repeat-last-n 128 --dry-multiplier 0.8 --dry-allowed-length 4 --dry-penalty-last-n 128"
 $oldDevice = $env:GGML_OPENVINO_DEVICE
 $oldCache = $env:GGML_OPENVINO_COMPILED_MODEL_CACHE_DIR
 try {
@@ -228,4 +228,5 @@ for ($i = 0; $i -lt 300; $i++) {
 }
 if ($Npu) { throw 'NPU model loading timed out. The first compile can take several minutes; check the server window.' }
 throw 'Model loading timed out. Check the server window and available RAM.'
+
 
